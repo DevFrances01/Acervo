@@ -10,6 +10,7 @@ from src.bemVindo import BoasVindas
 import customtkinter as ctk
 import pymupdf as fitz
 from PIL import Image, ImageDraw
+from src.diagnostico import DiagnosticoAcervo
 
 
 # =========================================================
@@ -230,6 +231,10 @@ class Acervo(ctk.CTk):
     # BARRA LATERAL
     # =====================================================
 
+    def abrir_diagnostico(self):
+        """Abre a janela de diagnóstico dos PDFs."""
+        DiagnosticoAcervo(self, PDF_DIR)
+
     def criar_sidebar(self):
         self.sidebar = ctk.CTkFrame(
             self,
@@ -323,6 +328,24 @@ class Acervo(ctk.CTk):
             pady=4
         )
 
+        self.botao_diagnostico = ctk.CTkButton(
+            self.sidebar,
+            text="  Diagnóstico do acervo",
+            anchor="w",
+            height=42,
+            corner_radius=9,
+            fg_color=SURFACE,
+            hover_color=SURFACE_HOVER,
+            text_color=TEXT,
+            font=("Segoe UI", 13),
+            command=self.abrir_diagnostico
+        )
+        self.botao_diagnostico.pack(
+            fill="x",
+            padx=12,
+            pady=4
+        )
+
         ctk.CTkFrame(
             self.sidebar,
             height=1,
@@ -332,7 +355,6 @@ class Acervo(ctk.CTk):
             padx=18,
             pady=(25, 15)
         )
-
         # -------------------------------------------------
         # INFORMAÇÕES DE ARMAZENAMENTO
         # -------------------------------------------------
