@@ -176,7 +176,6 @@ class BoasVindas(ctk.CTkToplevel):
         # ----------------------------------
         # BOTÕES
         # ----------------------------------
-
         botoes = ctk.CTkFrame(
             quadro,
             fg_color="transparent"
@@ -196,7 +195,6 @@ class BoasVindas(ctk.CTkToplevel):
             text_color=TEXTO,
             command=self.cancelar
         ).pack(side="left", padx=8)
-
         ctk.CTkButton(
             botoes,
             text="Avançar",
