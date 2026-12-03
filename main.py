@@ -31,18 +31,19 @@ THUMB_WIDTH = 145
 THUMB_HEIGHT = 175
 THUMBNAIL_SCALE = 1.3
 
-# Cores
-BG = "#111318"
-SIDEBAR = "#171A21"
-SURFACE = "#1C2029"
-SURFACE_HOVER = "#272C37"
-BORDER = "#303541"
+# Paleta elegante monocromática: preto, grafite e branco
+BG = "#080808"             # Fundo principal
+SIDEBAR = "#0D0D0D"        # Barra lateral
+SURFACE = "#151515"        # Cartões e painéis
+SURFACE_HOVER = "#222222"  # Estado ao passar o mouse
+BORDER = "#303030"         # Bordas discretas
 
-RED = "#E53935"
-RED_HOVER = "#C62828"
+ACCENT = "#E6E6E6"         # Destaque claro
+ACCENT_HOVER = "#FFFFFF"   # Destaque ao passar o mouse
+ACCENT_SOFT = "#252525"    # Fundo do item selecionado
 
-TEXT = "#F5F6FA"
-MUTED = "#9BA3B4"
+TEXT = "#F5F5F5"
+MUTED = "#A3A3A3"
 WHITE = "#FFFFFF"
 
 
@@ -105,7 +106,7 @@ def criar_capa_padrao():
     desenho.text(
         (47, 78),
         "PDF",
-        fill=WHITE
+        fill="#111111"
     )
 
     return imagem
@@ -295,9 +296,9 @@ class Acervo(ctk.CTk):
             text="  Meus documentos",
             anchor="w",
             height=42,
-            corner_radius=9,
-            fg_color="#302126",
-            hover_color="#40262D",
+            corner_radius=12,
+            fg_color=ACCENT_SOFT,
+            hover_color=SURFACE_HOVER,
             text_color=WHITE,
             font=("Segoe UI", 13),
             command=self.atualizar_biblioteca
@@ -314,10 +315,10 @@ class Acervo(ctk.CTk):
             text="  +  Importar PDFs",
             anchor="w",
             height=42,
-            corner_radius=9,
-            fg_color=RED,
-            hover_color=RED_HOVER,
-            text_color=WHITE,
+            corner_radius=12,
+            fg_color=ACCENT,
+            hover_color=ACCENT_HOVER,
+            text_color="#111111",
             font=("Segoe UI", 13, "bold"),
             command=self.importar_pdfs
         )
@@ -333,7 +334,7 @@ class Acervo(ctk.CTk):
             text="  Diagnóstico do acervo",
             anchor="w",
             height=42,
-            corner_radius=9,
+            corner_radius=12,
             fg_color=SURFACE,
             hover_color=SURFACE_HOVER,
             text_color=TEXT,
@@ -402,7 +403,7 @@ class Acervo(ctk.CTk):
             rodape,
             text=f"{APP_NAME}\nv{APP_VERSION}",
             font=("Segoe UI", 10),
-            text_color="#697183",
+            text_color="#737373",
             justify="left"
         ).pack(
             side="left",
@@ -475,7 +476,7 @@ class Acervo(ctk.CTk):
             text="Atualizar",
             width=100,
             height=36,
-            corner_radius=9,
+            corner_radius=12,
             fg_color=SURFACE,
             hover_color=SURFACE_HOVER,
             border_width=1,
@@ -508,8 +509,8 @@ class Acervo(ctk.CTk):
             self.main_area,
             fg_color="transparent",
             corner_radius=0,
-            scrollbar_button_color="#454B59",
-            scrollbar_button_hover_color=RED
+            scrollbar_button_color="#3A3A3A",
+            scrollbar_button_hover_color=ACCENT
         )
 
         self.area_pdfs.grid(
@@ -591,7 +592,7 @@ class Acervo(ctk.CTk):
             vazio,
             text="▤",
             font=("Segoe UI", 48),
-            text_color=RED
+            text_color=ACCENT
         ).pack(pady=(28, 5))
 
         ctk.CTkLabel(
@@ -608,12 +609,18 @@ class Acervo(ctk.CTk):
             text_color=MUTED
         ).pack(pady=(0, 15))
 
+     
         ctk.CTkButton(
             vazio,
             text="Importar documentos",
-            height=38,
-            fg_color=RED,
-            hover_color=RED_HOVER,
+            height=42,
+            corner_radius=12,
+            fg_color="transparent",
+            hover_color="#222222",
+            text_color="#FFFFFF",
+            border_width=1,
+            border_color="#E6E6E6",
+            font=("Segoe UI", 13, "bold"),
             command=self.importar_pdfs
         ).pack(pady=(0, 28))
 
@@ -661,7 +668,7 @@ class Acervo(ctk.CTk):
                 width=CARD_WIDTH,
                 height=CARD_HEIGHT,
                 fg_color=SURFACE,
-                corner_radius=12,
+                corner_radius=16,
                 border_width=1,
                 border_color=BORDER
             )
@@ -690,9 +697,9 @@ class Acervo(ctk.CTk):
                 image=capa,
                 width=THUMB_WIDTH,
                 height=THUMB_HEIGHT,
-                fg_color="#252A34",
+                fg_color="#202020",
                 hover_color=SURFACE_HOVER,
-                corner_radius=7,
+                corner_radius=10,
                 command=lambda caminho=arquivo: abrir_pdf(caminho)
             ).pack(pady=(12, 8))
 
@@ -727,7 +734,7 @@ class Acervo(ctk.CTk):
             cartao.bind(
                 "<Enter>",
                 lambda evento, widget=cartao:
-                    widget.configure(border_color=RED)
+                    widget.configure(border_color=ACCENT)
             )
 
             cartao.bind(
