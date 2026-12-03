@@ -4,12 +4,16 @@ import sys
 import shutil
 import subprocess
 import threading
+
 from pathlib import Path
 from tkinter import filedialog, messagebox
-from src.bemVindo import BoasVindas
+
 import customtkinter as ctk
 import pymupdf as fitz
+
 from PIL import Image, ImageDraw
+
+from src.bemVindo import BoasVindas
 from src.diagnostico import DiagnosticoAcervo
 
 
@@ -31,16 +35,20 @@ THUMB_WIDTH = 145
 THUMB_HEIGHT = 175
 THUMBNAIL_SCALE = 1.3
 
-# Paleta elegante monocromática: preto, grafite e branco
-BG = "#080808"             # Fundo principal
-SIDEBAR = "#0D0D0D"        # Barra lateral
-SURFACE = "#151515"        # Cartões e painéis
-SURFACE_HOVER = "#222222"  # Estado ao passar o mouse
-BORDER = "#303030"         # Bordas discretas
 
-ACCENT = "#E6E6E6"         # Destaque claro
-ACCENT_HOVER = "#FFFFFF"   # Destaque ao passar o mouse
-ACCENT_SOFT = "#252525"    # Fundo do item selecionado
+# =========================================================
+# PALETA DE CORES
+# =========================================================
+
+BG = "#080808"
+SIDEBAR = "#0D0D0D"
+SURFACE = "#151515"
+SURFACE_HOVER = "#222222"
+BORDER = "#303030"
+
+ACCENT = "#E6E6E6"
+ACCENT_HOVER = "#FFFFFF"
+ACCENT_SOFT = "#252525"
 
 TEXT = "#F5F5F5"
 MUTED = "#A3A3A3"
@@ -48,7 +56,29 @@ WHITE = "#FFFFFF"
 
 
 # =========================================================
-# DIRETÓRIOS
+# CAMINHOS DE RECURSOS
+# =========================================================
+
+def resource_path(relative_path):
+    """
+    Localiza recursos tanto no código-fonte
+    quanto dentro do executável PyInstaller.
+    """
+
+    if getattr(sys, "frozen", False):
+        base_path = Path(sys._MEIPASS)
+    else:
+        base_path = Path(__file__).resolve().parent
+
+    return base_path / relative_path
+
+
+LOGO_PNG = resource_path("assets/logo/logo.png")
+ICON_ICO = resource_path("assets/logo/logo.ico")
+
+
+# =========================================================
+# DIRETÓRIOS DE DADOS
 # =========================================================
 
 BASE_DIR = (
@@ -70,13 +100,16 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 def abrir_pdf(caminho):
     """Abre o PDF no leitor padrão do sistema."""
+
     try:
         caminho = str(caminho)
 
         if sys.platform.startswith("win"):
             os.startfile(caminho)
+
         elif sys.platform == "darwin":
             subprocess.Popen(["open", caminho])
+
         else:
             subprocess.Popen(["xdg-open", caminho])
 
@@ -89,6 +122,7 @@ def abrir_pdf(caminho):
 
 def criar_capa_padrao():
     """Cria uma capa padrão quando não é possível gerar a miniatura."""
+
     imagem = Image.new(
         "RGB",
         (THUMB_WIDTH, THUMB_HEIGHT),
@@ -114,6 +148,7 @@ def criar_capa_padrao():
 
 def obter_miniatura(caminho):
     """Gera ou reutiliza a miniatura da primeira página do PDF."""
+
     caminho = Path(caminho)
 
     try:
@@ -127,10 +162,12 @@ def obter_miniatura(caminho):
             try:
                 with Image.open(cache_file) as imagem:
                     return imagem.convert("RGB")
+
             except (OSError, ValueError):
                 pass
 
         with fitz.open(caminho) as documento:
+
             if documento.page_count == 0:
                 return criar_capa_padrao()
 
@@ -169,6 +206,7 @@ def obter_miniatura(caminho):
                 format="PNG",
                 optimize=False
             )
+
         except OSError:
             pass
 
@@ -180,6 +218,7 @@ def obter_miniatura(caminho):
 
 def listar_pdfs():
     """Lista os PDFs da biblioteca local."""
+
     try:
         return sorted(
             (
@@ -190,6 +229,7 @@ def listar_pdfs():
             ),
             key=lambda arquivo: arquivo.name.lower()
         )
+
     except OSError:
         return []
 
@@ -207,9 +247,20 @@ class Acervo(ctk.CTk):
         ctk.set_default_color_theme("dark-blue")
 
         self.title(f"{APP_NAME} | Biblioteca de PDFs")
-        self.geometry(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}")
+
+        self.geometry(
+            f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}"
+        )
+
         self.resizable(False, False)
         self.configure(fg_color=BG)
+
+        # Ícone da aplicação
+        if ICON_ICO.is_file():
+            try:
+                self.iconbitmap(str(ICON_ICO))
+            except Exception:
+                pass
 
         self.miniaturas = []
         self.versao_carregamento = 0
@@ -222,6 +273,7 @@ class Acervo(ctk.CTk):
     # =====================================================
 
     def criar_interface(self):
+
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
@@ -229,14 +281,20 @@ class Acervo(ctk.CTk):
         self.criar_area_principal()
 
     # =====================================================
-    # BARRA LATERAL
+    # DIAGNÓSTICO
     # =====================================================
 
     def abrir_diagnostico(self):
         """Abre a janela de diagnóstico dos PDFs."""
+
         DiagnosticoAcervo(self, PDF_DIR)
 
+    # =====================================================
+    # BARRA LATERAL
+    # =====================================================
+
     def criar_sidebar(self):
+
         self.sidebar = ctk.CTkFrame(
             self,
             width=220,
@@ -341,6 +399,7 @@ class Acervo(ctk.CTk):
             font=("Segoe UI", 13),
             command=self.abrir_diagnostico
         )
+
         self.botao_diagnostico.pack(
             fill="x",
             padx=12,
@@ -356,8 +415,9 @@ class Acervo(ctk.CTk):
             padx=18,
             pady=(25, 15)
         )
+
         # -------------------------------------------------
-        # INFORMAÇÕES DE ARMAZENAMENTO
+        # ARMAZENAMENTO
         # -------------------------------------------------
 
         ctk.CTkLabel(
@@ -384,7 +444,7 @@ class Acervo(ctk.CTk):
         )
 
         # -------------------------------------------------
-        # RODAPÉ SEM LOGO
+        # RODAPÉ
         # -------------------------------------------------
 
         rodape = ctk.CTkFrame(
@@ -415,6 +475,7 @@ class Acervo(ctk.CTk):
     # =====================================================
 
     def criar_area_principal(self):
+
         self.main_area = ctk.CTkFrame(
             self,
             fg_color=BG,
@@ -427,8 +488,15 @@ class Acervo(ctk.CTk):
             sticky="nsew"
         )
 
-        self.main_area.grid_columnconfigure(0, weight=1)
-        self.main_area.grid_rowconfigure(2, weight=1)
+        self.main_area.grid_columnconfigure(
+            0,
+            weight=1
+        )
+
+        self.main_area.grid_rowconfigure(
+            2,
+            weight=1
+        )
 
         header = ctk.CTkFrame(
             self.main_area,
@@ -522,6 +590,7 @@ class Acervo(ctk.CTk):
         )
 
         for coluna in range(GRID_COLUMNS):
+
             self.area_pdfs.grid_columnconfigure(
                 coluna,
                 weight=1,
@@ -533,7 +602,9 @@ class Acervo(ctk.CTk):
     # =====================================================
 
     def atualizar_biblioteca(self):
+
         self.versao_carregamento += 1
+
         versao_atual = self.versao_carregamento
 
         for widget in self.area_pdfs.winfo_children():
@@ -571,6 +642,7 @@ class Acervo(ctk.CTk):
     # =====================================================
 
     def mostrar_biblioteca_vazia(self):
+
         vazio = ctk.CTkFrame(
             self.area_pdfs,
             fg_color=SURFACE,
@@ -609,7 +681,6 @@ class Acervo(ctk.CTk):
             text_color=MUTED
         ).pack(pady=(0, 15))
 
-     
         ctk.CTkButton(
             vazio,
             text="Importar documentos",
@@ -629,11 +700,14 @@ class Acervo(ctk.CTk):
     # =====================================================
 
     def carregar_capas(self, arquivos, versao):
+
         resultados = []
 
         for arquivo in arquivos:
+
             try:
                 imagem = obter_miniatura(arquivo)
+
             except Exception:
                 imagem = criar_capa_padrao()
 
@@ -647,10 +721,12 @@ class Acervo(ctk.CTk):
                     versao
                 )
             )
+
         except Exception:
             pass
 
     def exibir_documentos(self, resultados, versao):
+
         if versao != self.versao_carregamento:
             return
 
@@ -660,6 +736,7 @@ class Acervo(ctk.CTk):
         self.miniaturas.clear()
 
         for indice, (arquivo, imagem) in enumerate(resultados):
+
             linha = indice // GRID_COLUMNS
             coluna = indice % GRID_COLUMNS
 
@@ -758,6 +835,7 @@ class Acervo(ctk.CTk):
     # =====================================================
 
     def importar_pdfs(self):
+
         arquivos = filedialog.askopenfilenames(
             parent=self,
             title="Selecionar documentos PDF",
@@ -775,10 +853,12 @@ class Acervo(ctk.CTk):
         erros = []
 
         for origem_str in arquivos:
+
             origem = Path(origem_str)
 
             try:
                 with fitz.open(origem) as documento:
+
                     if documento.page_count == 0:
                         raise ValueError(
                             "O PDF não possui páginas."
@@ -787,26 +867,35 @@ class Acervo(ctk.CTk):
                 destino = PDF_DIR / origem.name
 
                 if destino.exists():
+
                     base = origem.stem
                     extensao = origem.suffix
                     numero = 1
 
                     while destino.exists():
+
                         destino = PDF_DIR / (
                             f"{base} ({numero}){extensao}"
                         )
+
                         numero += 1
 
                 shutil.copy2(origem, destino)
+
                 importados += 1
 
             except Exception as erro:
+
                 ignorados += 1
-                erros.append(f"{origem.name}: {erro}")
+
+                erros.append(
+                    f"{origem.name}: {erro}"
+                )
 
         self.atualizar_biblioteca()
 
         if erros:
+
             detalhes = "\n".join(erros[:5])
 
             if len(erros) > 5:
@@ -821,7 +910,9 @@ class Acervo(ctk.CTk):
                 f"{detalhes}",
                 parent=self
             )
+
         else:
+
             messagebox.showinfo(
                 "Importação concluída",
                 f"{importados} PDF(s) importado(s) com sucesso.",
@@ -833,8 +924,8 @@ class Acervo(ctk.CTk):
 # INICIALIZAÇÃO
 # =========================================================
 
-
 if __name__ == "__main__":
+
     app = Acervo()
 
     # Esconde a janela principal enquanto mostra as boas-vindas.
