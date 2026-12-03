@@ -1,0 +1,14 @@
+erro de CAMINHOS_LOGO
+==================================================
+CAMINHOS_LOGO = [
+    PASTA_PROJETO / "assets" / "logo" /"logo.png",
+    PASTA_SRC / "assets" / "logo" /"logo.png",
+    PASTA_PROJETO / "logo.png",
+    PASTA_SRC / "logo.png",
+]
+==================================================
+
+Corrigi o arquivo principal do Acervo: ajustei a posição do botão Diagnóstico do acervo, 
+Corrigi a estrutura da barra lateral e coloquei o método abrir_diagnostico() 
+no lugar correto. Também validei a sintaxe do Python.
+==================================================
