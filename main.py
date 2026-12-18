@@ -4,6 +4,8 @@ import sys
 import shutil
 import subprocess
 import threading
+import hashlib
+import tempfile
 
 from pathlib import Path
 from tkinter import filedialog, messagebox
@@ -29,7 +31,7 @@ WINDOW_HEIGHT = 800
 
 GRID_COLUMNS = 5
 CARD_WIDTH = 190
-CARD_HEIGHT = 260
+CARD_HEIGHT = 290
 
 THUMB_WIDTH = 145
 THUMB_HEIGHT = 175
@@ -95,6 +97,47 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # =========================================================
+# FUNÇÕES DE HASH E VALIDAÇÃO
+# =========================================================
+
+def calcular_hash(caminho):
+    """
+    Calcula o SHA-256 completo do conteúdo de um arquivo.
+
+    A leitura ocorre em blocos de 65536 bytes,
+    evitando carregar arquivos grandes inteiramente na memória.
+    """
+
+    sha256 = hashlib.sha256()
+
+    with open(caminho, "rb") as arquivo:
+
+        while True:
+            bloco = arquivo.read(65536)
+
+            if not bloco:
+                break
+
+            sha256.update(bloco)
+
+    return sha256.hexdigest()
+
+
+def validar_pdf(caminho):
+    """
+    Verifica se o arquivo começa com a assinatura PDF.
+    """
+
+    with open(caminho, "rb") as arquivo:
+        assinatura = arquivo.read(5)
+
+    if assinatura != b"%PDF-":
+        raise ValueError(
+            "O arquivo não possui uma assinatura PDF válida."
+        )
+
+
+# =========================================================
 # FUNÇÕES DE ARQUIVO
 # =========================================================
 
@@ -102,16 +145,21 @@ def abrir_pdf(caminho):
     """Abre o PDF no leitor padrão do sistema."""
 
     try:
-        caminho = str(caminho)
+        caminho = Path(caminho).resolve()
+
+        if not caminho.is_file():
+            raise FileNotFoundError(
+                "O documento não foi encontrado."
+            )
 
         if sys.platform.startswith("win"):
-            os.startfile(caminho)
+            os.startfile(str(caminho))
 
         elif sys.platform == "darwin":
-            subprocess.Popen(["open", caminho])
+            subprocess.Popen(["open", str(caminho)])
 
         else:
-            subprocess.Popen(["xdg-open", caminho])
+            subprocess.Popen(["xdg-open", str(caminho)])
 
     except Exception as erro:
         messagebox.showerror(
@@ -147,25 +195,33 @@ def criar_capa_padrao():
 
 
 def obter_miniatura(caminho):
-    """Gera ou reutiliza a miniatura da primeira página do PDF."""
+    """
+    Gera ou reutiliza a miniatura da primeira página do PDF.
+
+    O cache utiliza o SHA-256 do conteúdo do arquivo.
+    A gravação é feita por arquivo temporário e os.replace().
+    """
 
     caminho = Path(caminho)
+    arquivo_temporario = None
 
     try:
-        modificacao = caminho.stat().st_mtime_ns
+        file_hash = calcular_hash(caminho)
 
-        cache_file = CACHE_DIR / (
-            f"{caminho.stem}_{modificacao}.png"
-        )
+        cache_file = CACHE_DIR / f"{file_hash}.png"
 
-        if cache_file.exists():
+        # Tenta reutilizar o cache existente.
+        if cache_file.is_file():
+
             try:
                 with Image.open(cache_file) as imagem:
                     return imagem.convert("RGB")
 
             except (OSError, ValueError):
+                # Cache inválido: será gerado novamente.
                 pass
 
+        # Abre o documento para gerar a miniatura.
         with fitz.open(caminho) as documento:
 
             if documento.page_count == 0:
@@ -187,7 +243,9 @@ def obter_miniatura(caminho):
                 pix.samples
             )
 
-        imagem.thumbnail((THUMB_WIDTH, THUMB_HEIGHT))
+        imagem.thumbnail(
+            (THUMB_WIDTH, THUMB_HEIGHT)
+        )
 
         fundo = Image.new(
             "RGB",
@@ -200,20 +258,55 @@ def obter_miniatura(caminho):
 
         fundo.paste(imagem, (x, y))
 
-        try:
-            fundo.save(
-                cache_file,
-                format="PNG",
-                optimize=False
-            )
+        # Confirma que o arquivo continua existindo
+        # e que seu conteúdo não mudou durante a geração.
+        if not caminho.is_file():
+            return fundo
 
-        except OSError:
-            pass
+        if calcular_hash(caminho) != file_hash:
+            return fundo
+
+        # Cria arquivo temporário no mesmo diretório do cache.
+        with tempfile.NamedTemporaryFile(
+            suffix=".tmp",
+            prefix="thumbnail_",
+            dir=CACHE_DIR,
+            delete=False
+        ) as arquivo_temp:
+
+            arquivo_temporario = Path(arquivo_temp.name)
+
+        # Grava a imagem no arquivo temporário.
+        fundo.save(
+            arquivo_temporario,
+            format="PNG"
+        )
+
+        # Substituição atômica do arquivo de cache.
+        os.replace(
+            arquivo_temporario,
+            cache_file
+        )
+
+        arquivo_temporario = None
 
         return fundo
 
     except Exception:
         return criar_capa_padrao()
+
+    finally:
+        # Remove temporário caso alguma operação falhe.
+        if arquivo_temporario is not None:
+
+            try:
+                arquivo_temporario.unlink()
+
+            except FileNotFoundError:
+                pass
+
+            except OSError:
+                pass
 
 
 def listar_pdfs():
@@ -255,10 +348,12 @@ class Acervo(ctk.CTk):
         self.resizable(False, False)
         self.configure(fg_color=BG)
 
-        # Ícone da aplicação
+        # Ícone da aplicação.
         if ICON_ICO.is_file():
+
             try:
                 self.iconbitmap(str(ICON_ICO))
+
             except Exception:
                 pass
 
@@ -310,9 +405,7 @@ class Acervo(ctk.CTk):
 
         self.sidebar.grid_propagate(False)
 
-        # -------------------------------------------------
         # CABEÇALHO
-        # -------------------------------------------------
 
         logo_frame = ctk.CTkFrame(
             self.sidebar,
@@ -333,9 +426,7 @@ class Acervo(ctk.CTk):
             fg_color="transparent"
         ).pack(side="left")
 
-        # -------------------------------------------------
         # MENU
-        # -------------------------------------------------
 
         ctk.CTkLabel(
             self.sidebar,
@@ -416,9 +507,7 @@ class Acervo(ctk.CTk):
             pady=(25, 15)
         )
 
-        # -------------------------------------------------
         # ARMAZENAMENTO
-        # -------------------------------------------------
 
         ctk.CTkLabel(
             self.sidebar,
@@ -443,9 +532,7 @@ class Acervo(ctk.CTk):
             pady=(7, 0)
         )
 
-        # -------------------------------------------------
         # RODAPÉ
-        # -------------------------------------------------
 
         rodape = ctk.CTkFrame(
             self.sidebar,
@@ -808,6 +895,23 @@ class Acervo(ctk.CTk):
                 pady=(3, 0)
             )
 
+            # BOTÃO DE REMOÇÃO
+
+            ctk.CTkButton(
+                cartao,
+                text="Remover",
+                width=100,
+                height=26,
+                corner_radius=8,
+                fg_color="#702B2B",
+                hover_color="#963838",
+                text_color=WHITE,
+                font=("Segoe UI", 11, "bold"),
+                command=lambda caminho=arquivo: self.remover_pdf(caminho)
+            ).pack(
+                pady=(5, 8)
+            )
+
             cartao.bind(
                 "<Enter>",
                 lambda evento, widget=cartao:
@@ -831,6 +935,148 @@ class Acervo(ctk.CTk):
         self.contador.configure(text=texto)
 
     # =====================================================
+    # REMOVER PDF E MINIATURA
+    # =====================================================
+
+    def remover_pdf(self, caminho):
+        """
+        Remove o PDF da biblioteca e sua miniatura correspondente.
+
+        O cache só é apagado se não existir outro PDF
+        com o mesmo conteúdo na biblioteca.
+        """
+
+        try:
+            caminho = Path(caminho).resolve()
+            pasta_pdf = PDF_DIR.resolve()
+
+            # Verifica se o arquivo pertence à pasta autorizada.
+            if caminho.parent != pasta_pdf:
+
+                messagebox.showerror(
+                    "Operação não permitida",
+                    "Este documento não pertence à pasta meus_pdfs.",
+                    parent=self
+                )
+
+                return
+
+            if caminho.suffix.lower() != ".pdf":
+
+                messagebox.showerror(
+                    "Arquivo inválido",
+                    "Somente arquivos PDF podem ser removidos.",
+                    parent=self
+                )
+
+                return
+
+            if not caminho.is_file():
+
+                messagebox.showerror(
+                    "Arquivo não encontrado",
+                    "O documento não foi encontrado.",
+                    parent=self
+                )
+
+                self.atualizar_biblioteca()
+                return
+
+            confirmar = messagebox.askyesno(
+                "Remover documento",
+                f"Tem certeza de que deseja excluir este PDF?\n\n"
+                f"{caminho.name}\n\n"
+                "O arquivo será removido permanentemente "
+                "da pasta meus_pdfs.",
+                parent=self
+            )
+
+            if not confirmar:
+                return
+
+            # Calcula o hash antes da exclusão.
+            file_hash = calcular_hash(caminho)
+
+            cache_file = CACHE_DIR / f"{file_hash}.png"
+
+            # Exclui o PDF.
+            caminho.unlink()
+
+            # Verifica se outro PDF utiliza o mesmo hash.
+            outro_arquivo_igual = False
+
+            for outro_pdf in listar_pdfs():
+
+                try:
+                    if calcular_hash(outro_pdf) == file_hash:
+                        outro_arquivo_igual = True
+                        break
+
+                except (OSError, PermissionError):
+                    continue
+
+            # Remove somente a miniatura exata,
+            # desde que nenhum outro PDF utilize esse cache.
+            erro_cache = None
+
+            if not outro_arquivo_igual:
+
+                try:
+                    cache_file.unlink()
+
+                except FileNotFoundError:
+                    pass
+
+                except OSError as erro:
+                    erro_cache = str(erro)
+
+            self.atualizar_biblioteca()
+
+            if erro_cache:
+
+                messagebox.showwarning(
+                    "PDF removido com aviso",
+                    "O PDF foi excluído, mas sua miniatura "
+                    "não pôde ser removida do cache.\n\n"
+                    f"Detalhes: {erro_cache}",
+                    parent=self
+                )
+
+            else:
+
+                messagebox.showinfo(
+                    "Documento removido",
+                    "O PDF foi removido da biblioteca com sucesso.",
+                    parent=self
+                )
+
+        except FileNotFoundError:
+
+            messagebox.showerror(
+                "Arquivo não encontrado",
+                "O documento já foi removido ou não está mais disponível.",
+                parent=self
+            )
+
+            self.atualizar_biblioteca()
+
+        except OSError as erro:
+
+            messagebox.showerror(
+                "Erro ao remover",
+                f"Não foi possível excluir o documento.\n\n{erro}",
+                parent=self
+            )
+
+        except Exception as erro:
+
+            messagebox.showerror(
+                "Erro inesperado",
+                f"Ocorreu um erro ao remover o documento.\n\n{erro}",
+                parent=self
+            )
+
+    # =====================================================
     # IMPORTAR DOCUMENTOS
     # =====================================================
 
@@ -840,8 +1086,7 @@ class Acervo(ctk.CTk):
             parent=self,
             title="Selecionar documentos PDF",
             filetypes=[
-                ("Arquivos PDF", "*.pdf"),
-                ("Todos os arquivos", "*.*")
+                ("Arquivos PDF", "*.pdf")
             ]
         )
 
@@ -849,23 +1094,70 @@ class Acervo(ctk.CTk):
             return
 
         importados = 0
+        duplicados = 0
         ignorados = 0
         erros = []
 
+        # Calcula os hashes dos PDFs já existentes.
+        hashes_existentes = set()
+
+        for pdf_existente in listar_pdfs():
+
+            try:
+                hashes_existentes.add(
+                    calcular_hash(pdf_existente)
+                )
+
+            except OSError as erro:
+
+                erros.append(
+                    f"{pdf_existente.name}: "
+                    f"não foi possível calcular o hash ({erro})"
+                )
+
+        # Processa os arquivos selecionados.
         for origem_str in arquivos:
 
             origem = Path(origem_str)
 
             try:
+                if not origem.is_file():
+
+                    raise FileNotFoundError(
+                        "Arquivo não encontrado."
+                    )
+
+                if origem.suffix.lower() != ".pdf":
+
+                    raise ValueError(
+                        "O arquivo não possui extensão PDF."
+                    )
+
+                # Verifica a assinatura inicial do arquivo.
+                validar_pdf(origem)
+
+                # Confirma se o documento pode ser aberto.
                 with fitz.open(origem) as documento:
 
                     if documento.page_count == 0:
+
                         raise ValueError(
                             "O PDF não possui páginas."
                         )
 
+                # Calcula o hash do conteúdo original.
+                hash_origem = calcular_hash(origem)
+
+                # Ignora arquivos com conteúdo idêntico.
+                if hash_origem in hashes_existentes:
+
+                    duplicados += 1
+                    continue
+
+                # Define o destino inicial.
                 destino = PDF_DIR / origem.name
 
+                # Evita sobrescrever arquivos com nomes iguais.
                 if destino.exists():
 
                     base = origem.stem
@@ -880,7 +1172,26 @@ class Acervo(ctk.CTk):
 
                         numero += 1
 
+                # Copia o arquivo para a biblioteca.
                 shutil.copy2(origem, destino)
+
+                # Confirma se a cópia manteve o conteúdo.
+                hash_destino = calcular_hash(destino)
+
+                if hash_destino != hash_origem:
+
+                    try:
+                        destino.unlink()
+
+                    except OSError:
+                        pass
+
+                    raise OSError(
+                        "A verificação da cópia falhou. "
+                        "O arquivo foi removido do destino."
+                    )
+
+                hashes_existentes.add(hash_origem)
 
                 importados += 1
 
@@ -894,20 +1205,27 @@ class Acervo(ctk.CTk):
 
         self.atualizar_biblioteca()
 
+        # RESUMO DA IMPORTAÇÃO
+
+        mensagem = (
+            f"Importados: {importados}\n"
+            f"Duplicados ignorados: {duplicados}\n"
+            f"Com erro: {ignorados}"
+        )
+
         if erros:
 
             detalhes = "\n".join(erros[:5])
 
             if len(erros) > 5:
+
                 detalhes += (
                     f"\n... e mais {len(erros) - 5} erro(s)."
                 )
 
             messagebox.showwarning(
                 "Importação concluída com avisos",
-                f"Importados: {importados}\n"
-                f"Com erro: {ignorados}\n\n"
-                f"{detalhes}",
+                f"{mensagem}\n\n{detalhes}",
                 parent=self
             )
 
@@ -915,7 +1233,7 @@ class Acervo(ctk.CTk):
 
             messagebox.showinfo(
                 "Importação concluída",
-                f"{importados} PDF(s) importado(s) com sucesso.",
+                mensagem,
                 parent=self
             )
 
@@ -939,6 +1257,3 @@ if __name__ == "__main__":
     )
 
     app.mainloop()
-# =========================================================
-#L 
-#2
