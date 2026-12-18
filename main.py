@@ -1,3 +1,4 @@
+#parte de teste de novas funcionalidades
 
 import os
 import sys
@@ -104,8 +105,7 @@ def calcular_hash(caminho):
     """
     Calcula o SHA-256 completo do conteúdo de um arquivo.
 
-    A leitura ocorre em blocos de 65536 bytes,
-    evitando carregar arquivos grandes inteiramente na memória.
+    A leitura ocorre em blocos de 65536 bytes.
     """
 
     sha256 = hashlib.sha256()
@@ -198,7 +198,7 @@ def obter_miniatura(caminho):
     """
     Gera ou reutiliza a miniatura da primeira página do PDF.
 
-    O cache utiliza o SHA-256 do conteúdo do arquivo.
+    O cache utiliza o SHA-256 do conteúdo.
     A gravação é feita por arquivo temporário e os.replace().
     """
 
@@ -218,10 +218,9 @@ def obter_miniatura(caminho):
                     return imagem.convert("RGB")
 
             except (OSError, ValueError):
-                # Cache inválido: será gerado novamente.
                 pass
 
-        # Abre o documento para gerar a miniatura.
+        # Abre o documento.
         with fitz.open(caminho) as documento:
 
             if documento.page_count == 0:
@@ -259,14 +258,14 @@ def obter_miniatura(caminho):
         fundo.paste(imagem, (x, y))
 
         # Confirma que o arquivo continua existindo
-        # e que seu conteúdo não mudou durante a geração.
+        # e que seu conteúdo não mudou.
         if not caminho.is_file():
             return fundo
 
         if calcular_hash(caminho) != file_hash:
             return fundo
 
-        # Cria arquivo temporário no mesmo diretório do cache.
+        # Cria arquivo temporário no diretório do cache.
         with tempfile.NamedTemporaryFile(
             suffix=".tmp",
             prefix="thumbnail_",
@@ -276,13 +275,13 @@ def obter_miniatura(caminho):
 
             arquivo_temporario = Path(arquivo_temp.name)
 
-        # Grava a imagem no arquivo temporário.
+        # Grava a imagem temporariamente.
         fundo.save(
             arquivo_temporario,
             format="PNG"
         )
 
-        # Substituição atômica do arquivo de cache.
+        # Substituição atômica.
         os.replace(
             arquivo_temporario,
             cache_file
@@ -296,7 +295,7 @@ def obter_miniatura(caminho):
         return criar_capa_padrao()
 
     finally:
-        # Remove temporário caso alguma operação falhe.
+
         if arquivo_temporario is not None:
 
             try:
@@ -783,6 +782,87 @@ class Acervo(ctk.CTk):
         ).pack(pady=(0, 28))
 
     # =====================================================
+    # HOVER DOS CARTÕES
+    # =====================================================
+
+    def configurar_hover_cartao(self, cartao):
+        """
+        Registra os eventos de hover no cartão e em todos
+        os seus descendentes.
+
+        Isso evita que os widgets internos interrompam
+        o destaque visual da borda.
+        """
+
+        def entrar(evento):
+            try:
+                if cartao.winfo_exists():
+                    cartao.configure(
+                        border_color=ACCENT
+                    )
+            except Exception:
+                pass
+
+        def sair(evento):
+            try:
+                if not cartao.winfo_exists():
+                    return
+
+                # Coordenadas do cursor relativas ao cartão.
+                x = (
+                    cartao.winfo_pointerx()
+                    - cartao.winfo_rootx()
+                )
+
+                y = (
+                    cartao.winfo_pointery()
+                    - cartao.winfo_rooty()
+                )
+
+                largura = cartao.winfo_width()
+                altura = cartao.winfo_height()
+
+                # Só remove o destaque quando o cursor
+                # realmente sai da área completa do cartão.
+                if not (
+                    0 <= x < largura
+                    and 0 <= y < altura
+                ):
+                    cartao.configure(
+                        border_color=BORDER
+                    )
+
+            except Exception:
+                pass
+
+        def registrar_eventos(widget):
+            """
+            Registra os eventos no widget atual
+            e percorre seus widgets filhos.
+            """
+
+            try:
+                widget.bind(
+                    "<Enter>",
+                    entrar,
+                    add="+"
+                )
+
+                widget.bind(
+                    "<Leave>",
+                    sair,
+                    add="+"
+                )
+
+                for filho in widget.winfo_children():
+                    registrar_eventos(filho)
+
+            except Exception:
+                pass
+
+        registrar_eventos(cartao)
+
+    # =====================================================
     # MINIATURAS DOS PDFs
     # =====================================================
 
@@ -912,17 +992,9 @@ class Acervo(ctk.CTk):
                 pady=(5, 8)
             )
 
-            cartao.bind(
-                "<Enter>",
-                lambda evento, widget=cartao:
-                    widget.configure(border_color=ACCENT)
-            )
-
-            cartao.bind(
-                "<Leave>",
-                lambda evento, widget=cartao:
-                    widget.configure(border_color=BORDER)
-            )
+            # REGISTRA O HOVER DEPOIS DE CRIAR
+            # TODOS OS WIDGETS DO CARTÃO.
+            self.configurar_hover_cartao(cartao)
 
         quantidade = len(resultados)
 
@@ -1012,13 +1084,12 @@ class Acervo(ctk.CTk):
                         outro_arquivo_igual = True
                         break
 
-                except (OSError, PermissionError):
+                except OSError:
                     continue
 
-            # Remove somente a miniatura exata,
-            # desde que nenhum outro PDF utilize esse cache.
             erro_cache = None
 
+            # Remove somente o cache correspondente.
             if not outro_arquivo_igual:
 
                 try:
@@ -1098,7 +1169,7 @@ class Acervo(ctk.CTk):
         ignorados = 0
         erros = []
 
-        # Calcula os hashes dos PDFs já existentes.
+        # Calcula os hashes dos PDFs existentes.
         hashes_existentes = set()
 
         for pdf_existente in listar_pdfs():
@@ -1133,7 +1204,7 @@ class Acervo(ctk.CTk):
                         "O arquivo não possui extensão PDF."
                     )
 
-                # Verifica a assinatura inicial do arquivo.
+                # Verifica a assinatura inicial.
                 validar_pdf(origem)
 
                 # Confirma se o documento pode ser aberto.
@@ -1154,10 +1225,10 @@ class Acervo(ctk.CTk):
                     duplicados += 1
                     continue
 
-                # Define o destino inicial.
+                # Define o destino.
                 destino = PDF_DIR / origem.name
 
-                # Evita sobrescrever arquivos com nomes iguais.
+                # Evita sobrescrever arquivos existentes.
                 if destino.exists():
 
                     base = origem.stem
@@ -1172,7 +1243,7 @@ class Acervo(ctk.CTk):
 
                         numero += 1
 
-                # Copia o arquivo para a biblioteca.
+                # Copia para a biblioteca.
                 shutil.copy2(origem, destino)
 
                 # Confirma se a cópia manteve o conteúdo.
@@ -1236,18 +1307,24 @@ class Acervo(ctk.CTk):
                 mensagem,
                 parent=self
             )
+
+
 # =========================================================
 # INICIALIZAÇÃO
 # =========================================================
+
 if __name__ == "__main__":
 
     app = Acervo()
+
     # Esconde a janela principal enquanto mostra as boas-vindas.
     app.withdraw()
+
     # Abre a tela de boas-vindas.
     tela_boas_vindas = BoasVindas(
         parent=app,
         ao_avancar=app.deiconify,
         ao_cancelar=app.destroy
     )
+
     app.mainloop()
