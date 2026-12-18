@@ -4,5 +4,12 @@ Versão 1.1.0 (Corrigidos): Ajustada a posição do botão Diagnóstico do acerv
 Hover na Borda (Corrigido): 
 Resolvido o problema em que o destaque visual (<Enter>/<Leave>) 
 só ativava na borda do CTkFrame. Foi adicionado o método configurar_hover_cartao(cartao, widget)
- que propaga o efeito ACCENT para o cartão em widgets internos e, ao sair, verifica as coordenadas relativas do ponteiro (winfo_pointerx()/winfo_rootx()) 
- antes de restaurar BORDER.
+que propaga o efeito ACCENT para o cartão em widgets internos e, ao sair, verifica as coordenadas relativas do ponteiro (winfo_pointerx()/winfo_rootx()) 
+antes de restaurar BORDER.
+
+ 3. Resultado esperado
+- Cursor sobre a capa: borda destacada.
+- Cursor sobre o título: borda destacada.
+- Cursor sobre o subtítulo: borda destacada.
+- Cursor sobre Remover: borda destacada.
+- Cursor fora do cartão: borda volta à cor original.
