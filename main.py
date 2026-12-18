@@ -1245,15 +1245,12 @@ class Acervo(ctk.CTk):
 if __name__ == "__main__":
 
     app = Acervo()
-
     # Esconde a janela principal enquanto mostra as boas-vindas.
     app.withdraw()
-
     # Abre a tela de boas-vindas.
     tela_boas_vindas = BoasVindas(
         parent=app,
         ao_avancar=app.deiconify,
         ao_cancelar=app.destroy
     )
-
     app.mainloop()
