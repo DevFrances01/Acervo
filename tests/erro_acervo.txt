@@ -1,4 +1,8 @@
 Versão Beta (Corrigido): Resolvido o erro de CAMINHOS_LOGO com busca em múltiplos caminhos (PASTA_PROJETO e PASTA_SRC) para localizar logo.png.
 Versão 1.1.0 (Corrigidos): Ajustada a posição do botão Diagnóstico do acervo, corrigida a estrutura da barra lateral, reposicionado o método abrir_diagnostico() e validada a sintaxe Python do arquivo principal.
-Bug Pendente (Hover na Borda): No CTkFrame / CTkButton dos cartões, o destaque visual de hover (<Enter>/<Leave>) só dispara ao encostar na borda do card porque os widgets internos (CTkButton da capa, CTkLabel do título/subtítulo e botão Remover) capturam o evento do cursor sobre a área central.
-Bug pendente (cor do botão errado)  
+
+Hover na Borda (Corrigido): 
+Resolvido o problema em que o destaque visual (<Enter>/<Leave>) 
+só ativava na borda do CTkFrame. Foi adicionado o método configurar_hover_cartao(cartao, widget)
+ que propaga o efeito ACCENT para o cartão em widgets internos e, ao sair, verifica as coordenadas relativas do ponteiro (winfo_pointerx()/winfo_rootx()) 
+ antes de restaurar BORDER.
